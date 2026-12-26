@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>AI 工作流沙盒 · Ashin Lab</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: auto;
+      width: min(1160px, 92%);
+      background: #0a1016;
+      color: #f2f6fb;
+      font:
+        16px/1.6 system-ui,
+        sans-serif;
+      --ice: #8ff2ce;
+    }
+    header,
+    footer,
+    label,
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    header,
+    footer {
+      padding: 22px 0;
+      font: 13px monospace;
+      letter-spacing: 0.12em;
+    }
+    a,
+    output,
+    b,
+    small {
+      color: var(--ice);
+    }
+    a {
+      text-decoration: none;
+    }
+    h1 {
+      font-size: clamp(30px, 5vw, 58px);
+      letter-spacing: -0.04em;
+      margin: 25px 0 0;
+    }
+    p,
+    footer,
+    span {
+      color: #aec0ce;
+    }
+    p {
+      margin: 8px 0 26px;
+    }
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 310px;
+      border: 1px solid #2b3a44;
+      border-radius: 24px;
+      overflow: hidden;
+      background: #101a23;
+    }
+    section {
+      position: relative;
+      display: grid;
+      place-items: center;
+      min-height: 460px;
+      min-width: 0;
+      background: radial-gradient(ellipse, #20344b, #0b131c 74%);
+    }
+    aside {
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 19px;
+      border-left: 1px solid #2b3a44;
+      min-width: 0;
+    }
+    button,
+    input,
+    textarea,
+    select {
+      font: inherit;
+      max-width: 100%;
+      accent-color: var(--ice);
+    }
+    input[type="range"],
+    textarea,
+    audio {
+      width: 100%;
+    }
+    button,
+    select,
+    textarea,
+    input[type="number"] {
+      border: 1px solid #405566;
+      background: #192937;
+      color: white;
+      border-radius: 11px;
+      padding: 10px 13px;
+    }
+    button {
+      cursor: pointer;
+      min-height: 44px;
+    }
+    button:hover,
+    button[aria-pressed="true"] {
+      border-color: var(--ice);
+    }
+    button.primary {
+      background: var(--ice);
+      color: #0d2330;
+      font-weight: 700;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      inset: 0;
+      touch-action: none;
+    }
+    strong {
+      font-size: clamp(28px, 6vw, 72px);
+      overflow-wrap: anywhere;
+      max-width: 90%;
+      text-align: center;
+    }
+    article {
+      width: 90%;
+      padding: 20px 0;
+    }
+    article button {
+      display: block;
+      width: 100%;
+      margin: 10px auto;
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+    small {
+      line-height: 1.7;
+    }
+    nav a {
+      padding: 8px;
+      letter-spacing: 0;
+    }
+    nav a[aria-current] {
+      color: white;
+      border-bottom: 2px solid var(--ice);
+    }
+    @media (max-width: 760px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+      section {
+        min-height: 320px;
+      }
+      aside {
+        border: 0;
+        border-top: 1px solid #2b3a44;
+        padding: 18px;
+      }
+      header {
+        padding-bottom: 0;
+      }
+      nav {
+        gap: 1px;
+      }
+      h1 {
+        margin-top: 12px;
+      }
+    }
+  </style>
+  <header>
+    <a href="https://www.ashin.top/">ASHIN / LAB</a
+    ><span>INTERACTIVE STUDIES</span>
+  </header>
+  <h1>AI 工作流沙盒</h1>
+  <p>
+    一份虚构的租约，两种可能的错误。从答案倒查每一步，修正输入后重跑下游节点。
+  </p>
+  <main>
+    <section>
+      <article>
+        <b>租约原文 · 第 3 页</b>
+        <div>月租为 12,500 元。全年租金是多少？</div>
+        <div id="trace"></div>
+      </article>
+    </section>
+    <aside>
+      <select aria-label="故障类型">
+        <option>遗漏来源页</option>
+        <option>误读月租为年租</option>
+        <option>正常流程</option>
+      </select>
+      <div id="detail"></div>
+      <label
+        >核准月租（元）<input
+          type="number"
+          min="0"
+          step="1"
+          value="12500" /></label
+      ><button class="primary" id="fix">人工确认并重算</button
+      ><button id="undo" disabled>回看原始运行</button
+      ><small>本地模拟 · 无模型调用</small>
+    </aside>
+  </main>
+  <footer>
+    <span>EXPERIMENT / 04</span
+    ><a href="https://github.com/AshinTop/langgraphjs/tree/feat/ashin-lab"
+      >GitHub ↗</a
+    >
+  </footer>
+  <script type="module">
+    const $ = (s) => document.querySelector(s);
+    const val = (id) => Number($("#" + id).value);
+    for (const r of document.querySelectorAll("input[type=range]")) {
+      const display = () => (r.previousElementSibling.textContent = r.value);
+      r.addEventListener("input", display);
+      display();
+    }
+    // Deterministic, offline trace fixtures. No LLM or service required.
+    const mode = $("select"),
+      amount = $("input");
+    let corrected = false,
+      steps;
+    function show(index) {
+      const [title, input, output] = steps[index];
+      $("#detail").textContent =
+        title + " · 输入：" + input + " → 输出：" + output;
+      document
+        .querySelectorAll("article button")
+        .forEach((el, i) => el.setAttribute("aria-pressed", i === index));
+    }
+    function run() {
+      const missing = mode.selectedIndex === 0,
+        wrong = mode.selectedIndex === 1;
+      const monthly = corrected ? amount.valueAsNumber : missing ? null : 12500;
+      const annual = monthly === null ? "缺少月租" : monthly * 12 + " 元";
+      steps = [
+        [
+          "01 检索",
+          "全年租金",
+          missing ? "仅第 1 页，无月租" : "第 3 页，月租 12,500 元",
+        ],
+        [
+          corrected ? "02 人工核准" : "02 提取",
+          missing ? "无金额" : "月租字段",
+          monthly === null ? "缺失" : monthly + " 元/月",
+        ],
+        [
+          "03 工具调用",
+          monthly === null ? "无参数" : monthly + " × 12",
+          annual,
+        ],
+        [
+          "04 回答",
+          annual,
+          wrong && !corrected
+            ? "全年 12,500 元"
+            : monthly === null
+              ? "资料不足"
+              : "全年 " + annual,
+        ],
+      ];
+      $("#trace").replaceChildren(
+        ...steps.map(([title, , output], i) => {
+          const b = document.createElement("button");
+          b.textContent = title + "　" + output;
+          b.onclick = () => show(i);
+          return b;
+        }),
+      );
+      $("#undo").disabled = !corrected;
+      show(3);
+    }
+    mode.onchange = $("#undo").onclick = () => {
+      corrected = false;
+      amount.value = 12500;
+      run();
+    };
+    $("#fix").onclick = () => {
+      if (amount.reportValidity()) {
+        corrected = true;
+        run();
+      }
+    };
+    amount.required = true;
+    amount.max = 1000000000;
+    run();
+  </script>
+</html>
